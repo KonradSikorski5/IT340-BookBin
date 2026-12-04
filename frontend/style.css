@@ -132,3 +132,25 @@ footer {
   width: 100px;
   padding: 4px;
 }
+.small-button {
+  margin-top: 6px;
+  padding: 4px 10px;
+  background-color: #1f3a5f;
+  color: white;
+  border: none;
+  border-radius: 4px;
+}
+
+.review select,
+.review textarea {
+  width: 95%;
+  padding: 8px;
+  margin-top: 4px;
+  margin-bottom: 12px;
+}
+
+.review-item {
+  border-top: 1px solid #c9d1da;
+  padding: 8px 0;
+  font-size: 14px;
+}

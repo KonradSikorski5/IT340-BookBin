@@ -40,6 +40,26 @@
 
     <p id="status">Search for a title or author to see results from the Open Library API.</p>
     <div id="results"></div>
+
+    <div id="reviewPanel" class="box review" hidden>
+      <h2 id="reviewTitle"></h2>
+      <p id="reviewAverage"></p>
+      <form id="reviewForm">
+        <label>Your rating</label>
+        <select id="reviewStars">
+          <option value="5">5 stars</option>
+          <option value="4">4 stars</option>
+          <option value="3">3 stars</option>
+          <option value="2">2 stars</option>
+          <option value="1">1 star</option>
+        </select>
+        <label>Comment</label>
+        <textarea id="reviewComment" maxlength="300" placeholder="What did you think?"></textarea>
+        <button type="submit" id="reviewButton">Submit Rating</button>
+      </form>
+      <p class="small" id="reviewMessage"></p>
+      <div id="reviewList"></div>
+    </div>
   </div>
 
   <footer>BookBin - IT 340 Project</footer>
@@ -57,6 +77,7 @@
     });
 
     let books = [];
+    let currentBook = null;
 
     document.getElementById("searchForm").addEventListener("submit", async function (event) {
       event.preventDefault();
@@ -133,10 +154,73 @@
         const year = document.createElement("div");
         year.textContent = "First published: " + (book.first_publish_year || "Unknown");
 
-        card.append(cover, title, author, year);
+        const rateButton = document.createElement("button");
+        rateButton.type = "button";
+        rateButton.className = "small-button";
+        rateButton.textContent = "Ratings";
+        rateButton.addEventListener("click", () => openReviews(book));
+
+        card.append(cover, title, author, year, rateButton);
         results.appendChild(card);
       }
     }
+
+    async function openReviews(book) {
+      currentBook = book;
+      document.getElementById("reviewPanel").hidden = false;
+      document.getElementById("reviewTitle").textContent = book.title;
+      document.getElementById("reviewMessage").textContent = "";
+      await loadReviews();
+      document.getElementById("reviewPanel").scrollIntoView();
+    }
+
+    async function loadReviews() {
+      const response = await fetch("/api/ratings?bookId=" + encodeURIComponent(currentBook.key));
+      const data = await response.json();
+
+      if (data.count) {
+        document.getElementById("reviewAverage").textContent =
+          "Average: " + data.average + " / 5 (" + data.count + " ratings)";
+      } else {
+        document.getElementById("reviewAverage").textContent = "No ratings yet. Be the first!";
+      }
+
+      const list = document.getElementById("reviewList");
+      list.innerHTML = "";
+      for (const r of data.ratings) {
+        const item = document.createElement("div");
+        item.className = "review-item";
+        item.textContent = r.username + " - " + r.stars + "/5: " + r.comment;
+        list.appendChild(item);
+      }
+    }
+
+    document.getElementById("reviewForm").addEventListener("submit", async function (event) {
+      event.preventDefault();
+      const button = document.getElementById("reviewButton");
+      button.disabled = true;
+
+      const response = await fetch("/api/ratings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          username: username,
+          bookId: currentBook.key,
+          title: currentBook.title,
+          stars: document.getElementById("reviewStars").value,
+          comment: document.getElementById("reviewComment").value
+        })
+      });
+
+      const data = await response.json();
+      document.getElementById("reviewMessage").textContent = data.message;
+      button.disabled = false;
+
+      if (data.message === "Rating saved") {
+        document.getElementById("reviewComment").value = "";
+        await loadReviews();
+      }
+    });
   </script>
 </body>
 </html>
