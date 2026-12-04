@@ -26,14 +26,26 @@ function checkPassword(password, saved) {
   return hash === parts[1];
 }
 
+function cleanUsername(name) {
+  return String(name).trim().toLowerCase();
+}
+
+function isValidUsername(name) {
+  return /^[a-z0-9]{3,20}$/.test(name);
+}
+
 app.get("/", (req, res) => {
   res.send("BookBin back-end is running");
 });
 
 app.post("/register", async (req, res) => {
-  const username = String(req.body.username);
-  const email = String(req.body.email);
+  const username = cleanUsername(req.body.username);
+  const email = String(req.body.email).trim();
   const password = String(req.body.password);
+
+  if (!isValidUsername(username)) {
+    return res.json({ message: "Username must be 3-20 letters or numbers only" });
+  }
 
   const existing = await users.findOne({ username: username });
   if (existing) {
@@ -51,8 +63,12 @@ app.post("/register", async (req, res) => {
 });
 
 app.post("/login", async (req, res) => {
-  const username = String(req.body.username);
+  const username = cleanUsername(req.body.username);
   const password = String(req.body.password);
+
+  if (!isValidUsername(username)) {
+    return res.json({ message: "Incorrect username or password" });
+  }
 
   const user = await users.findOne({ username: username });
   if (!user || !checkPassword(password, user.password)) {
