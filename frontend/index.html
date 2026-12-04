@@ -21,6 +21,23 @@
       <button type="submit">Search</button>
     </form>
 
+    <div class="controls">
+      <label>Sort by:
+        <select id="sortBy">
+          <option value="relevance">Most relevant</option>
+          <option value="title">Title A-Z</option>
+          <option value="newest">Newest first</option>
+          <option value="oldest">Oldest first</option>
+        </select>
+      </label>
+      <label>Published after:
+        <input type="number" id="afterYear" placeholder="ex. 1990">
+      </label>
+      <label>
+        <input type="checkbox" id="coversOnly"> Only books with covers
+      </label>
+    </div>
+
     <p id="status">Search for a title or author to see results from the Open Library API.</p>
     <div id="results"></div>
   </div>
@@ -52,12 +69,41 @@
         const response = await fetch(url);
         const data = await response.json();
         books = data.docs;
-        document.getElementById("status").textContent = "Results (from Open Library API): " + books.length + " books";
-        showBooks(books);
+        applySortAndFilter();
       } catch (err) {
         document.getElementById("status").textContent = "Search failed. Try again.";
       }
     });
+
+    document.getElementById("sortBy").addEventListener("change", applySortAndFilter);
+    document.getElementById("afterYear").addEventListener("input", applySortAndFilter);
+    document.getElementById("coversOnly").addEventListener("change", applySortAndFilter);
+
+    function applySortAndFilter() {
+      let list = books.slice();
+
+      const afterYear = Number(document.getElementById("afterYear").value);
+      if (afterYear) {
+        list = list.filter(book => book.first_publish_year >= afterYear);
+      }
+
+      if (document.getElementById("coversOnly").checked) {
+        list = list.filter(book => book.cover_i);
+      }
+
+      const sortBy = document.getElementById("sortBy").value;
+      if (sortBy === "title") {
+        list.sort((a, b) => a.title.localeCompare(b.title));
+      } else if (sortBy === "newest") {
+        list.sort((a, b) => (b.first_publish_year || 0) - (a.first_publish_year || 0));
+      } else if (sortBy === "oldest") {
+        list.sort((a, b) => (a.first_publish_year || 9999) - (b.first_publish_year || 9999));
+      }
+
+      document.getElementById("status").textContent =
+        "Results (from Open Library API): showing " + list.length + " of " + books.length + " books";
+      showBooks(list);
+    }
 
     function showBooks(list) {
       const results = document.getElementById("results");
