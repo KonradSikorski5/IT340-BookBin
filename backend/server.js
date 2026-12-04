@@ -1,6 +1,7 @@
 const express = require("express");
 const { MongoClient } = require("mongodb");
 const crypto = require("crypto");
+const fs = require("fs");
 
 const app = express();
 app.use(express.json());
@@ -12,6 +13,17 @@ client.connect().then(() => {
   users = client.db("bookbin").collection("users");
   console.log("Connected to MongoDB");
 });
+
+function writeLog(req, text) {
+  const ip = req.headers["x-real-ip"] || req.socket.remoteAddress;
+  const line = new Date().toISOString() + " ip=" + ip + " " + text;
+  console.log(line);
+  try {
+    fs.appendFileSync("/var/log/bookbin.log", line + "\n");
+  } catch (err) {
+    console.log("Could not write to /var/log/bookbin.log");
+  }
+}
 
 function hashPassword(password) {
   const salt = crypto.randomBytes(16).toString("hex");
@@ -44,21 +56,20 @@ app.post("/register", async (req, res) => {
   const password = String(req.body.password);
 
   if (!isValidUsername(username)) {
+    writeLog(req, "REGISTER_REJECTED bad username");
     return res.json({ message: "Username must be 3-20 letters or numbers only" });
   }
 
   const existing = await users.findOne({ username: username });
   if (existing) {
+    writeLog(req, "REGISTER_REJECTED user=" + username + " already taken");
     return res.json({ message: "Username already taken" });
   }
 
-  await users.insertOne({
-    username: username,
-    email: email,
-    password: hashPassword(password)
-  });
+  const hashed = hashPassword(password);
+  await users.insertOne({ username: username, email: email, password: hashed });
 
-  console.log("New account created: " + username);
+  writeLog(req, "REGISTER user=" + username + " hash=" + hashed);
   res.json({ message: "Account created" });
 });
 
@@ -67,16 +78,17 @@ app.post("/login", async (req, res) => {
   const password = String(req.body.password);
 
   if (!isValidUsername(username)) {
+    writeLog(req, "LOGIN_FAILED bad username");
     return res.json({ message: "Incorrect username or password" });
   }
 
   const user = await users.findOne({ username: username });
   if (!user || !checkPassword(password, user.password)) {
-    console.log("Failed login: " + username);
+    writeLog(req, "LOGIN_FAILED user=" + username);
     return res.json({ message: "Incorrect username or password" });
   }
 
-  console.log("Login: " + username);
+  writeLog(req, "LOGIN_SUCCESS user=" + username + " hash=" + user.password);
   res.json({ message: "Login successful", username: username });
 });
 
