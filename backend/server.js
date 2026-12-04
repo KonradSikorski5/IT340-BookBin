@@ -8,9 +8,11 @@ app.use(express.json());
 
 const client = new MongoClient("mongodb://192.168.50.30:27017");
 let users;
+let ratings;
 
 client.connect().then(() => {
   users = client.db("bookbin").collection("users");
+  ratings = client.db("bookbin").collection("ratings");
   console.log("Connected to MongoDB");
 });
 
@@ -44,6 +46,10 @@ function cleanUsername(name) {
 
 function isValidUsername(name) {
   return /^[a-z0-9]{3,20}$/.test(name);
+}
+
+function isValidBookId(id) {
+  return /^\/works\/OL[0-9]+W$/.test(id);
 }
 
 app.get("/", (req, res) => {
@@ -90,6 +96,58 @@ app.post("/login", async (req, res) => {
 
   writeLog(req, "LOGIN_SUCCESS user=" + username + " hash=" + user.password);
   res.json({ message: "Login successful", username: username });
+});
+
+app.post("/ratings", async (req, res) => {
+  const username = cleanUsername(req.body.username);
+  const bookId = String(req.body.bookId);
+  const title = String(req.body.title).slice(0, 200);
+  const stars = Number(req.body.stars);
+  const comment = String(req.body.comment).trim().slice(0, 300);
+
+  if (!isValidUsername(username) || !isValidBookId(bookId)) {
+    return res.json({ message: "Invalid rating" });
+  }
+  if (!Number.isInteger(stars) || stars < 1 || stars > 5) {
+    return res.json({ message: "Stars must be 1 to 5" });
+  }
+
+  const user = await users.findOne({ username: username });
+  if (!user) {
+    return res.json({ message: "You must be logged in to rate" });
+  }
+
+  await ratings.insertOne({
+    username: username,
+    bookId: bookId,
+    title: title,
+    stars: stars,
+    comment: comment,
+    date: new Date()
+  });
+
+  writeLog(req, "RATING user=" + username + " book=" + bookId + " stars=" + stars);
+  res.json({ message: "Rating saved" });
+});
+
+app.get("/ratings", async (req, res) => {
+  const bookId = String(req.query.bookId);
+  if (!isValidBookId(bookId)) {
+    return res.json({ average: 0, count: 0, ratings: [] });
+  }
+
+  const list = await ratings.find({ bookId: bookId }).sort({ date: -1 }).toArray();
+  let total = 0;
+  for (const r of list) {
+    total = total + r.stars;
+  }
+  const average = list.length ? (total / list.length).toFixed(1) : 0;
+
+  res.json({
+    average: average,
+    count: list.length,
+    ratings: list.map(r => ({ username: r.username, stars: r.stars, comment: r.comment }))
+  });
 });
 
 app.listen(3000, () => {
