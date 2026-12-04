@@ -16,36 +16,13 @@
 
   <div class="page">
     <h2>Search for a Book</h2>
-    <form class="search">
-      <input type="text" placeholder="Type a book title or author... (ex. Harry Potter)">
+    <form class="search" id="searchForm">
+      <input type="text" id="searchBox" placeholder="Type a book title or author... (ex. Harry Potter)" required>
       <button type="submit">Search</button>
     </form>
 
-    <p>Results (from Open Library API):</p>
-    <div class="book">
-      <div class="cover">Book Cover</div>
-      <b>Book Title</b><br>
-      Author Name<br>
-      First published: 1997
-    </div>
-    <div class="book">
-      <div class="cover">Book Cover</div>
-      <b>Book Title</b><br>
-      Author Name<br>
-      First published: 1998
-    </div>
-    <div class="book">
-      <div class="cover">Book Cover</div>
-      <b>Book Title</b><br>
-      Author Name<br>
-      First published: 1999
-    </div>
-    <div class="book">
-      <div class="cover">Book Cover</div>
-      <b>Book Title</b><br>
-      Author Name<br>
-      First published: 2000
-    </div>
+    <p id="status">Search for a title or author to see results from the Open Library API.</p>
+    <div id="results"></div>
   </div>
 
   <footer>BookBin - IT 340 Project</footer>
@@ -61,6 +38,59 @@
     document.getElementById("logout").addEventListener("click", function () {
       localStorage.removeItem("username");
     });
+
+    let books = [];
+
+    document.getElementById("searchForm").addEventListener("submit", async function (event) {
+      event.preventDefault();
+      const text = document.getElementById("searchBox").value.trim();
+      document.getElementById("status").textContent = "Searching...";
+
+      try {
+        const url = "https://openlibrary.org/search.json?q=" + encodeURIComponent(text) +
+          "&fields=key,title,author_name,first_publish_year,cover_i&limit=20";
+        const response = await fetch(url);
+        const data = await response.json();
+        books = data.docs;
+        document.getElementById("status").textContent = "Results (from Open Library API): " + books.length + " books";
+        showBooks(books);
+      } catch (err) {
+        document.getElementById("status").textContent = "Search failed. Try again.";
+      }
+    });
+
+    function showBooks(list) {
+      const results = document.getElementById("results");
+      results.innerHTML = "";
+
+      for (const book of list) {
+        const card = document.createElement("div");
+        card.className = "book";
+
+        const cover = document.createElement("div");
+        cover.className = "cover";
+        if (book.cover_i) {
+          const img = document.createElement("img");
+          img.src = "https://covers.openlibrary.org/b/id/" + book.cover_i + "-M.jpg";
+          img.alt = book.title;
+          cover.appendChild(img);
+        } else {
+          cover.textContent = "No Cover";
+        }
+
+        const title = document.createElement("b");
+        title.textContent = book.title;
+
+        const author = document.createElement("div");
+        author.textContent = book.author_name ? book.author_name[0] : "Unknown author";
+
+        const year = document.createElement("div");
+        year.textContent = "First published: " + (book.first_publish_year || "Unknown");
+
+        card.append(cover, title, author, year);
+        results.appendChild(card);
+      }
+    }
   </script>
 </body>
 </html>
