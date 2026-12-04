@@ -16,14 +16,14 @@
   <div class="page">
     <div class="box">
       <h2>Log In</h2>
-      <form id="loginForm">
+      <form id="loginForm" autocomplete="off">
         <label>Username</label>
-        <input type="text" id="username" placeholder="Enter your username" required>
+        <input type="text" id="username" placeholder="Enter your username" autocomplete="off" required>
 
         <label>Password</label>
-        <input type="password" id="password" placeholder="Enter your password" required>
+        <input type="password" id="password" placeholder="Enter your password" autocomplete="off" required>
 
-        <button type="submit">Log In</button>
+        <button type="submit" id="loginButton">Log In</button>
       </form>
       <p class="small" id="message"></p>
       <p class="small">Don't have an account? <a href="register.html">Register here</a></p>
@@ -35,6 +35,9 @@
   <script>
     document.getElementById("loginForm").addEventListener("submit", async function (event) {
       event.preventDefault();
+
+      const button = document.getElementById("loginButton");
+      button.disabled = true;
 
       const response = await fetch("/api/login", {
         method: "POST",
@@ -51,6 +54,7 @@
         window.location.href = "index.html";
       } else {
         document.getElementById("message").textContent = data.message;
+        button.disabled = false;
       }
     });
   </script>
