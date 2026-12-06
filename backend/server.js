@@ -9,10 +9,12 @@ app.use(express.json());
 const client = new MongoClient("mongodb://192.168.50.30:27017");
 let users;
 let ratings;
+let readinglist;
 
 client.connect().then(() => {
   users = client.db("bookbin").collection("users");
   ratings = client.db("bookbin").collection("ratings");
+  readinglist = client.db("bookbin").collection("readinglist");
   console.log("Connected to MongoDB");
 });
 
@@ -148,6 +150,73 @@ app.get("/ratings", async (req, res) => {
     count: list.length,
     ratings: list.map(r => ({ username: r.username, stars: r.stars, comment: r.comment }))
   });
+});
+
+app.post("/readinglist", async (req, res) => {
+  const username = cleanUsername(req.body.username);
+  const bookId = String(req.body.bookId);
+  const title = String(req.body.title).slice(0, 200);
+  const author = String(req.body.author).slice(0, 100);
+  const year = String(req.body.year).slice(0, 10);
+  const coverId = Number(req.body.coverId) || 0;
+
+  if (!isValidUsername(username) || !isValidBookId(bookId)) {
+    return res.json({ message: "Invalid book" });
+  }
+
+  const user = await users.findOne({ username: username });
+  if (!user) {
+    return res.json({ message: "You must be logged in" });
+  }
+
+  const already = await readinglist.findOne({ username: username, bookId: bookId });
+  if (already) {
+    return res.json({ message: "Already in your reading list" });
+  }
+
+  await readinglist.insertOne({
+    username: username,
+    bookId: bookId,
+    title: title,
+    author: author,
+    year: year,
+    coverId: coverId,
+    date: new Date()
+  });
+
+  writeLog(req, "READINGLIST_ADD user=" + username + " book=" + bookId);
+  res.json({ message: "Added to your reading list" });
+});
+
+app.get("/readinglist", async (req, res) => {
+  const username = cleanUsername(req.query.username);
+  if (!isValidUsername(username)) {
+    return res.json({ books: [] });
+  }
+
+  const books = await readinglist.find({ username: username }).sort({ date: -1 }).toArray();
+  res.json({
+    books: books.map(b => ({
+      bookId: b.bookId,
+      title: b.title,
+      author: b.author,
+      year: b.year,
+      coverId: b.coverId
+    }))
+  });
+});
+
+app.post("/readinglist/remove", async (req, res) => {
+  const username = cleanUsername(req.body.username);
+  const bookId = String(req.body.bookId);
+
+  if (!isValidUsername(username) || !isValidBookId(bookId)) {
+    return res.json({ message: "Invalid book" });
+  }
+
+  await readinglist.deleteOne({ username: username, bookId: bookId });
+  writeLog(req, "READINGLIST_REMOVE user=" + username + " book=" + bookId);
+  res.json({ message: "Removed from your reading list" });
 });
 
 app.listen(3000, () => {
