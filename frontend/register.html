@@ -44,6 +44,7 @@
       event.preventDefault();
 
       const button = document.getElementById("registerButton");
+      const username = document.getElementById("username").value;
       const password = document.getElementById("password").value;
       const confirm = document.getElementById("confirm").value;
 
@@ -58,15 +59,22 @@
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          username: document.getElementById("username").value,
+          username: username,
           email: document.getElementById("email").value,
           password: password
         })
       });
 
       const data = await response.json();
-      document.getElementById("message").textContent = data.message;
-      button.disabled = false;
+      if (data.message === "Account created") {
+        document.getElementById("message").textContent = "Account created! Check your email for a code...";
+        setTimeout(() => {
+          window.location.href = "verify.html?username=" + encodeURIComponent(username.trim().toLowerCase());
+        }, 1500);
+      } else {
+        document.getElementById("message").textContent = data.message;
+        button.disabled = false;
+      }
     });
   </script>
 </body>
