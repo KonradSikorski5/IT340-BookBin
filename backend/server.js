@@ -50,6 +50,10 @@ function isValidUsername(name) {
   return /^[a-z0-9]{3,20}$/.test(name);
 }
 
+function isValidEmail(email) {
+  return /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(email);
+}
+
 function isValidBookId(id) {
   return /^\/works\/OL[0-9]+W$/.test(id);
 }
@@ -67,6 +71,10 @@ app.post("/register", async (req, res) => {
     writeLog(req, "REGISTER_REJECTED bad username");
     return res.json({ message: "Username must be 3-20 letters or numbers only" });
   }
+  if (!isValidEmail(email)) {
+    writeLog(req, "REGISTER_REJECTED bad email");
+    return res.json({ message: "Please enter a valid email" });
+  }
 
   const existing = await users.findOne({ username: username });
   if (existing) {
@@ -75,10 +83,58 @@ app.post("/register", async (req, res) => {
   }
 
   const hashed = hashPassword(password);
-  await users.insertOne({ username: username, email: email, password: hashed });
+  const code = crypto.randomInt(100000, 1000000).toString();
 
-  writeLog(req, "REGISTER user=" + username + " hash=" + hashed);
+  await users.insertOne({
+    username: username,
+    email: email,
+    password: hashed,
+    verified: false,
+    code: code,
+    codeSent: false
+  });
+
+  writeLog(req, "REGISTER user=" + username + " hash=" + hashed + " verified=no");
   res.json({ message: "Account created" });
+});
+
+app.post("/verify", async (req, res) => {
+  const username = cleanUsername(req.body.username);
+  const code = String(req.body.code).trim();
+
+  if (!isValidUsername(username)) {
+    return res.json({ message: "Wrong username or code" });
+  }
+
+  const user = await users.findOne({ username: username });
+  if (!user || user.verified !== false || user.code !== code) {
+    writeLog(req, "VERIFY_FAILED user=" + username);
+    return res.json({ message: "Wrong username or code" });
+  }
+
+  await users.updateOne(
+    { username: username },
+    { $set: { verified: true }, $unset: { code: "" } }
+  );
+
+  writeLog(req, "VERIFY_SUCCESS user=" + username);
+  res.json({ message: "Email verified" });
+});
+
+app.get("/pending-emails", async (req, res) => {
+  if (req.headers["x-real-ip"]) {
+    writeLog(req, "PENDING_EMAILS_BLOCKED came through the website");
+    return res.status(403).json({ message: "Not allowed" });
+  }
+
+  const pending = await users.find({ verified: false, codeSent: false }).toArray();
+  for (const user of pending) {
+    await users.updateOne({ username: user.username }, { $set: { codeSent: true } });
+  }
+
+  res.json({
+    emails: pending.map(u => ({ username: u.username, email: u.email, code: u.code }))
+  });
 });
 
 app.post("/login", async (req, res) => {
@@ -94,6 +150,11 @@ app.post("/login", async (req, res) => {
   if (!user || !checkPassword(password, user.password)) {
     writeLog(req, "LOGIN_FAILED user=" + username);
     return res.json({ message: "Incorrect username or password" });
+  }
+
+  if (user.verified === false) {
+    writeLog(req, "LOGIN_BLOCKED user=" + username + " email not verified");
+    return res.json({ message: "Please verify your email first" });
   }
 
   writeLog(req, "LOGIN_SUCCESS user=" + username + " hash=" + user.password);
