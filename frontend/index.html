@@ -9,6 +9,7 @@
     <h1>BookBin</h1>
     <span class="links">
       <a href="index.html">Home</a>
+      <a href="readinglist.html">My Reading List</a>
       <a href="#" id="hello">Hello</a>
       <a href="login.html" id="logout">Log Out</a>
     </span>
@@ -160,9 +161,33 @@
         rateButton.textContent = "Ratings";
         rateButton.addEventListener("click", () => openReviews(book));
 
-        card.append(cover, title, author, year, rateButton);
+        const saveButton = document.createElement("button");
+        saveButton.type = "button";
+        saveButton.className = "small-button";
+        saveButton.textContent = "Save";
+        saveButton.addEventListener("click", () => saveBook(book, saveButton));
+
+        card.append(cover, title, author, year, rateButton, " ", saveButton);
         results.appendChild(card);
       }
+    }
+
+    async function saveBook(book, button) {
+      button.disabled = true;
+      const response = await fetch("/api/readinglist", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          username: username,
+          bookId: book.key,
+          title: book.title,
+          author: book.author_name ? book.author_name[0] : "Unknown author",
+          year: book.first_publish_year || "Unknown",
+          coverId: book.cover_i || 0
+        })
+      });
+      const data = await response.json();
+      button.textContent = data.message === "Added to your reading list" ? "Saved!" : "Already saved";
     }
 
     async function openReviews(book) {

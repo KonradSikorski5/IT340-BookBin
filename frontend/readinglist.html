@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>BookBin - My Reading List</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>BookBin</h1>
+    <span class="links">
+      <a href="index.html">Home</a>
+      <a href="readinglist.html">My Reading List</a>
+      <a href="#" id="hello">Hello</a>
+      <a href="login.html" id="logout">Log Out</a>
+    </span>
+  </header>
+
+  <div class="page">
+    <h2>My Reading List</h2>
+    <p id="status">Loading...</p>
+    <div id="results"></div>
+  </div>
+
+  <footer>BookBin - IT 340 Project</footer>
+
+  <script>
+    const username = localStorage.getItem("username");
+    if (!username) {
+      window.location.href = "login.html";
+    } else {
+      document.getElementById("hello").textContent = "Hello, " + username;
+    }
+
+    document.getElementById("logout").addEventListener("click", function () {
+      localStorage.removeItem("username");
+    });
+
+    async function loadList() {
+      const response = await fetch("/api/readinglist?username=" + encodeURIComponent(username));
+      const data = await response.json();
+      const results = document.getElementById("results");
+      results.innerHTML = "";
+
+      if (data.books.length === 0) {
+        document.getElementById("status").textContent = "Your reading list is empty. Save books from the Home page.";
+        return;
+      }
+
+      document.getElementById("status").textContent = "You have " + data.books.length + " saved books.";
+
+      for (const book of data.books) {
+        const card = document.createElement("div");
+        card.className = "book";
+
+        const cover = document.createElement("div");
+        cover.className = "cover";
+        if (book.coverId) {
+          const img = document.createElement("img");
+          img.src = "https://covers.openlibrary.org/b/id/" + book.coverId + "-M.jpg";
+          img.alt = book.title;
+          cover.appendChild(img);
+        } else {
+          cover.textContent = "No Cover";
+        }
+
+        const title = document.createElement("b");
+        title.textContent = book.title;
+
+        const author = document.createElement("div");
+        author.textContent = book.author;
+
+        const year = document.createElement("div");
+        year.textContent = "First published: " + book.year;
+
+        const removeButton = document.createElement("button");
+        removeButton.type = "button";
+        removeButton.className = "small-button";
+        removeButton.textContent = "Remove";
+        removeButton.addEventListener("click", () => removeBook(book.bookId));
+
+        card.append(cover, title, author, year, removeButton);
+        results.appendChild(card);
+      }
+    }
+
+    async function removeBook(bookId) {
+      await fetch("/api/readinglist/remove", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username: username, bookId: bookId })
+      });
+      loadList();
+    }
+
+    loadList();
+  </script>
+</body>
+</html>
