@@ -124,17 +124,20 @@ app.post("/verify", async (req, res) => {
 app.get("/pending-emails", async (req, res) => {
   if (req.headers["x-real-ip"]) {
     writeLog(req, "PENDING_EMAILS_BLOCKED came through the website");
-    return res.status(403).json({ message: "Not allowed" });
+    return res.status(403).send("Not allowed\n");
   }
 
   const pending = await users.find({ verified: false, codeSent: false }).toArray();
+  let lines = "";
   for (const user of pending) {
     await users.updateOne({ username: user.username }, { $set: { codeSent: true } });
+    lines = lines + user.username + " " + user.email + " " + user.code + "\n";
   }
 
-  res.json({
-    emails: pending.map(u => ({ username: u.username, email: u.email, code: u.code }))
-  });
+  if (pending.length > 0) {
+    writeLog(req, "PENDING_EMAILS handed " + pending.length + " code(s) to the email script");
+  }
+  res.type("text/plain").send(lines);
 });
 
 app.post("/login", async (req, res) => {
